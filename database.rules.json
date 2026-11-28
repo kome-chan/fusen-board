@@ -1,0 +1,17 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "boards": {
+      "$key": {
+        ".read": "$key.length >= 20",
+        ".write": "$key.length >= 20",
+        "tasks": {
+          "$id": {
+            ".validate": "newData.hasChildren(['text', 'status']) && newData.child('text').isString() && newData.child('text').val().length <= 500"
+          }
+        }
+      }
+    }
+  }
+}
