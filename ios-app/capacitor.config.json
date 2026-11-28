@@ -1,0 +1,9 @@
+{
+  "appId": "app.fusenboard.board",
+  "appName": "付箋",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#dfe3e6"
+  }
+}
