@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="付箋">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;height:100%}body{font-size:14px}</style>
+</head>
+<body>
+<title>付箋ボード</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: a wall with three taped-label columns of sticky notes; one-screen app for a wall-mounted tablet */
+:root{
+  --wall:#dfe3e6; --wall-dot:#cdd3d7; --ink:#2b2f33; --ink-soft:#5f676e; --line:#c3cacf;
+  --tape:#f3e7c9cc; --tape-ink:#5a4a2a; --sheet:#fbfcfc; --scrim:#1b1f2399;
+  --accent:#2f6f8f; --danger:#b24a3c;
+  --n-yellow:#fbe98a; --n-pink:#f8c6cf; --n-blue:#bfe0f2; --n-green:#cdeab8; --n-orange:#fbd09a;
+  --n-ink:#2e2a22; --shadow:0 1px 1px #0000001f,0 6px 14px -6px #00000040;
+  --f-note:"Klee One","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;
+  --f-ui:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --wall:#1e2328; --wall-dot:#272d33; --ink:#e3e7ea; --ink-soft:#9aa3aa; --line:#39414a;
+  --tape:#8a7a55aa; --tape-ink:#f4ead2; --sheet:#262c32; --scrim:#000000aa;
+  --accent:#7cb8d6; --danger:#e08474;
+  --n-yellow:#e6d26e; --n-pink:#e0a8b3; --n-blue:#9cc6de; --n-green:#afd29a; --n-orange:#e5b57c;
+  --n-ink:#1f1c16; --shadow:0 1px 1px #00000066,0 8px 16px -6px #000000aa; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --wall:#1e2328; --wall-dot:#272d33; --ink:#e3e7ea; --ink-soft:#9aa3aa; --line:#39414a;
+  --tape:#8a7a55aa; --tape-ink:#f4ead2; --sheet:#262c32; --scrim:#000000aa;
+  --accent:#7cb8d6; --danger:#e08474;
+  --n-yellow:#e6d26e; --n-pink:#e0a8b3; --n-blue:#9cc6de; --n-green:#afd29a; --n-orange:#e5b57c;
+  --n-ink:#1f1c16; --shadow:0 1px 1px #00000066,0 8px 16px -6px #000000aa; color-scheme:dark}
+
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--wall);background-image:radial-gradient(var(--wall-dot) 1px,transparent 1.2px);background-size:22px 22px;
+  color:var(--ink);font-family:var(--f-ui);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.app{height:100%;display:flex;flex-direction:column;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 0}
+header{display:flex;align-items:center;padding-bottom:10px}
+.clock{font-variant-numeric:tabular-nums;font-size:1.9rem;font-weight:500;letter-spacing:.02em}
+.date{color:var(--ink-soft);font-size:.95rem}
+.spacer{flex:1}
+.icon-btn{border:0;background:transparent;color:var(--ink-soft);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.icon-btn:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.icon-btn svg{width:24px;height:24px}
+.board{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1.15fr .9fr;gap:18px}
+.col{min-height:0;display:flex;flex-direction:column;border-left:1px dashed var(--line);padding-left:18px}
+.col:first-child{border-left:0;padding-left:0}
+.label{align-self:flex-start;background:var(--tape);color:var(--tape-ink);font-weight:700;font-size:1.05rem;padding:6px 16px 5px;transform:rotate(-1.5deg);letter-spacing:.08em;display:flex;align-items:baseline;clip-path:polygon(2% 0,98% 4%,100% 100%,0 96%)}
+.label small{margin-left:10px;font-weight:500;font-variant-numeric:tabular-nums;opacity:.8;letter-spacing:0}
+.col[data-s="doing"] .label{transform:rotate(1deg)}
+.list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 6px 120px;display:flex;flex-direction:column;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.list>*+*{margin-top:14px}
+.list::-webkit-scrollbar{display:none}
+.hint{color:var(--ink-soft);font-size:.82rem;padding:2px 2px 0;line-height:1.5}
+
+.note{position:relative;background:var(--c,var(--n-yellow));color:var(--n-ink);font-family:var(--f-note);font-weight:600;
+  font-size:1.35rem;line-height:1.45;padding:18px 18px 16px;min-height:96px;box-shadow:var(--shadow);
+  transform:rotate(var(--r,0deg));touch-action:none;cursor:grab;overflow-wrap:anywhere;white-space:pre-wrap;
+  transition:transform .18s ease,opacity .18s ease;border-radius:2px 2px 2px 14px/2px 2px 2px 6px}
+.note::after{content:"";position:absolute;right:0;bottom:0;width:22px;height:22px;background:linear-gradient(225deg,#ffffff00 50%,#00000014 50%)}
+.col[data-s="doing"] .note{font-size:1.6rem;min-height:130px;padding:22px 22px 20px}
+.col[data-s="done"] .note{font-size:1.05rem;min-height:0;padding:12px 14px;opacity:.72}
+.col[data-s="done"] .note .t{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#0000004d}
+.note .pin{position:absolute;top:-9px;right:16px;width:22px;height:22px;display:none}
+.note.saved .pin{display:block}
+.note.saved{opacity:.92!important}
+.note.swiping{transition:none}
+.note.fly-r{transform:translateX(130%) rotate(8deg)!important;opacity:0}
+.note.fly-l{transform:translateX(-130%) rotate(-8deg)!important;opacity:0}
+.swipe-tag{position:absolute;top:50%;transform:translateY(-50%);font-family:var(--f-ui);font-size:.85rem;font-weight:700;background:var(--ink);color:var(--wall);padding:4px 10px;border-radius:99px;opacity:0;pointer-events:none;white-space:nowrap}
+.swipe-tag.r{right:10px}.swipe-tag.l{left:10px}
+.placeholder{border:2px dashed var(--ink-soft);opacity:.5;border-radius:4px;flex:none}
+.ghost{position:fixed;z-index:50;pointer-events:none;transition:none;transform:rotate(3deg) scale(1.05);box-shadow:0 20px 30px -10px #00000066;cursor:grabbing}
+.col.drop .list{background:#ffffff14}
+
+.empty{border:2px dashed var(--line);color:var(--ink-soft);padding:18px;font-size:1rem;line-height:1.6;border-radius:6px}
+.empty b{color:var(--ink)}
+
+.fabs{position:fixed;right:max(20px,calc(env(safe-area-inset-right,0px) + 20px));bottom:calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;z-index:20}
+.fabs>*+*{margin-left:14px}
+.fab{width:72px;height:72px;border-radius:50%;border:0;background:var(--ink);color:var(--wall);display:grid;place-items:center;box-shadow:0 8px 18px -6px #00000080;cursor:pointer}
+.fab svg{width:32px;height:32px}
+.fab.mic{background:var(--accent);color:#fff}
+.status{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 10px);font-size:.78rem;color:var(--ink-soft);pointer-events:none}
+
+.scrim{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--scrim);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--sheet);width:min(680px,100%);border-radius:18px 18px 0 0;padding:22px max(20px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;-webkit-user-select:text;user-select:text;max-height:92%;overflow:auto}
+.sheet>*+*{margin-top:16px}
+.sheet h2{margin:0;font-size:1.05rem;font-weight:700;color:var(--ink-soft)}
+.paper{background:var(--c,var(--n-yellow));padding:16px;box-shadow:var(--shadow);position:relative}
+.paper textarea{width:100%;min-height:120px;border:0;background:transparent;resize:none;font:600 1.5rem/1.45 var(--f-note);color:var(--n-ink);outline:none;display:block}
+.paper textarea::placeholder{color:#00000055}
+.partial{font-family:var(--f-note);color:#00000066;font-size:1.2rem;min-height:1.2em}
+.row{display:flex;align-items:center;flex-wrap:wrap;margin-right:-12px}
+.row>*{margin:0 12px 8px 0}
+.sw{width:44px;height:44px;border-radius:6px;border:3px solid transparent;background:var(--c);cursor:pointer;box-shadow:var(--shadow)}
+.sw[aria-pressed="true"]{border-color:var(--ink)}
+.btn{min-height:52px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 1.05rem var(--f-ui);cursor:pointer;display:inline-flex;align-items:center}
+.btn svg+span{margin-left:8px}
+.btn.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:700}
+.btn.danger{color:var(--danger);border-color:currentColor}
+.btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn svg{width:22px;height:22px}
+.btn.mic.listening{background:var(--danger);color:#fff;border-color:var(--danger);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #b24a3c33}}
+.note-msg{font-size:.85rem;color:var(--ink-soft)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 110px);transform:translateX(-50%);background:var(--ink);color:var(--wall);padding:12px 20px;border-radius:99px;z-index:70;display:flex;align-items:center;font-size:1rem}
+.toast button{margin-left:16px}
+.toast button{background:transparent;border:0;color:inherit;font:700 1rem var(--f-ui);text-decoration:underline;cursor:pointer;min-height:36px}
+
+@media (max-width:760px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100%}
+  .board{grid-template-columns:1fr;gap:8px}
+  .col{border-left:0;padding-left:0;border-top:1px dashed var(--line);padding-top:12px}
+  .col:first-child{border-top:0}
+  .list{overflow:visible;padding-bottom:24px}
+  .board{padding-bottom:110px}
+}
+@media (prefers-reduced-motion:reduce){.note,.btn.mic.listening{transition:none;animation:none}}
+</style>
+
+<div class="app">
+  <header>
+    <div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="fsBtn" aria-label="全画面にする" title="全画面">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+  </header>
+  <main class="board" id="board">
+    <section class="col" data-s="todo"><div class="label">やること <small id="n-todo">0</small></div><div class="list" id="l-todo"></div></section>
+    <section class="col" data-s="doing"><div class="label">やってる <small id="n-doing">0</small></div><div class="list" id="l-doing"></div></section>
+    <section class="col" data-s="done"><div class="label">おわった <small id="n-done">0</small></div>
+      <div class="hint">ピンを付けた付箋以外は、新しい10枚だけ残ります</div>
+      <div class="list" id="l-done"></div></section>
+  </main>
+</div>
+<div class="fabs">
+  <button class="fab mic" id="micFab" aria-label="話して付箋を書く" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+  <button class="fab" id="addFab" aria-label="付箋を書く">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</div>
+<div class="status" id="status">読み込み中…</div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">新しい付箋</h2>
+    <div class="paper" id="paper">
+      <textarea id="text" placeholder="やることを書く" maxlength="200"></textarea>
+      <div class="partial" id="partial"></div>
+    </div>
+    <div class="row" id="swatches"></div>
+    <div class="row">
+      <button class="btn mic" id="micBtn" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span id="micLabel">話して書く</span></button>
+      <button class="btn" id="saveBtn" hidden>
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.5 2 22 9.5l-2 .5-4 4 .5 4.5-1.5 1.5-4-4-5.5 5.5-1-1 5.5-5.5-4-4L7.5 9.5 12 10l4-4z"/></svg>
+        <span id="saveLabel">ピンで残す</span></button>
+      <button class="btn danger" id="delBtn" hidden>はがす</button>
+    </div>
+    <div class="note-msg" id="sheetMsg"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn" id="cancelBtn">やめる</button>
+      <button class="btn primary" id="okBtn">貼る</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden><span id="toastText"></span><button id="undoBtn">元に戻す</button></div>
+
+<script>
+(() => {
+const ORDER = ["todo","doing","done"];
+const NAMES = {todo:"やること",doing:"やってる",done:"おわった"};
+const COLORS = ["yellow","pink","blue","green","orange"];
+const KEEP_DONE = 10;
+const LS_KEY = "fusen-board-v1";
+const $ = id => document.getElementById(id);
+const tasks = new Map();
+let store = null;          // {put(t), del(id)}
+let dictation = null;
+let dragging = false, pendingRender = false;
+
+/* ---------- clock ---------- */
+const WD = "日月火水木金土";
+function tick(){const d=new Date();$("clock").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  $("date").textContent=(d.getMonth()+1)+"月"+d.getDate()+"日（"+WD[d.getDay()]+"）";}
+tick(); setInterval(tick, 10000);
+
+/* ---------- storage ---------- */
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+function localStore(){
+  try{ const raw = JSON.parse(localStorage.getItem(LS_KEY)||"[]"); raw.forEach(t=>t&&t.id&&tasks.set(t.id,t)); }catch(e){}
+  const save=()=>{try{localStorage.setItem(LS_KEY,JSON.stringify([...tasks.values()]))}catch(e){}};
+  return {put(t){tasks.set(t.id,t);save();render()}, del(id){tasks.delete(id);save();render()}};
+}
+async function initStore(){
+  let db=null,user=null;
+  try{ if(window.claude&&window.claude.use) [db,user] = await Promise.all([claude.use("db"),claude.use("user")]); }catch(e){}
+  let me=null; try{ me = user ? await user.id() : null }catch(e){}
+  if(!db || !me){
+    store = localStore(); $("status").textContent = "この端末にだけ保存しています"; render(); prune(); return;
+  }
+  const coll = db.collection("data/users/"+me+"/board/tasks");
+  const timer = setTimeout(()=>{ $("status").textContent = "読み込みに時間がかかっています。通信を確かめてください"; }, 10000);
+  coll.onSnapshot(snap=>{
+    clearTimeout(timer);
+    tasks.clear(); snap.docs.forEach(d=>{const v=d.data(); if(v) tasks.set(d.id,{...v,id:d.id})});
+    $("status").textContent = "保存済み（どの端末からでも同じボード）";
+    render();
+    if(!snap.metadata.fromCache) prune();
+  }, err=>{ clearTimeout(timer); $("status").textContent = "保存先に接続できません（"+(err&&err.code||"error")+"）"; });
+  store = {
+    put(t){ tasks.set(t.id,t); render(); const {id,...body}=t; coll.doc(id).set(body).catch(e=>flash("保存できませんでした")); },
+    del(id){ tasks.delete(id); render(); coll.doc(id).delete().catch(e=>flash("はがせませんでした")); }
+  };
+}
+
+/* ---------- model helpers ---------- */
+const inCol = s => [...tasks.values()].filter(t=>t.status===s).sort((a,b)=> s==="done" ? (b.doneAt||0)-(a.doneAt||0) : a.order-b.order);
+function topOrder(s){const l=inCol(s);return l.length? l[0].order-1 : 0}
+function prune(){
+  const done = inCol("done").filter(t=>!t.saved);
+  done.slice(KEEP_DONE).forEach(t=>store.del(t.id));
+}
+function tilt(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))|0;return ((Math.abs(h)%7)-3)*0.6}
+function move(t, status, order){
+  const prev = {...t};
+  const n = {...t, status, updatedAt:Date.now()};
+  n.order = (order===undefined||order===null) ? topOrder(status) : order;
+  if(status==="done" && prev.status!=="done") n.doneAt = Date.now();
+  if(status!=="done") delete n.doneAt;
+  store.put(n);
+  if(status==="done") prune();
+  if(prev.status!==status) undoable(`「${short(t.text)}」を${NAMES[status]}へ`, ()=>store.put(prev));
+}
+const short = s => s.length>12 ? s.slice(0,12)+"…" : s;
+
+/* ---------- render ---------- */
+const PIN = '<svg class="pin" viewBox="0 0 24 24"><circle cx="12" cy="9" r="7" fill="#c0392b"/><circle cx="10" cy="7" r="2" fill="#ffffff88"/></svg>';
+function render(){
+  if(dragging){pendingRender=true;return}
+  for(const s of ORDER){
+    const list=$("l-"+s), items=inCol(s);
+    $("n-"+s).textContent = items.length;
+    list.innerHTML="";
+    if(!items.length){
+      const e=document.createElement("div"); e.className="empty";
+      if(s==="todo") e.innerHTML="<b>＋</b> か <b>マイク</b> で付箋を貼ります。<br>付箋を<b>右にスライド</b>で次へ、<b>長押し</b>で並べ替え。";
+      else if(s==="doing") e.textContent="今やっていることをここへ。";
+      else e.textContent="おわったものがここに並びます。";
+      list.append(e); continue;
+    }
+    for(const t of items){
+      const el=document.createElement("div");
+      el.className="note"+(t.saved?" saved":""); el.dataset.id=t.id;
+      el.style.setProperty("--c",`var(--n-${t.color||"yellow"})`);
+      el.style.setProperty("--r",tilt(t.id)+"deg");
+      el.tabIndex=0; el.setAttribute("role","button");
+      el.innerHTML=PIN;
+      const tx=document.createElement("span"); tx.className="t"; tx.textContent=t.text; el.append(tx);
+      const i=ORDER.indexOf(s);
+      if(i<2){const g=document.createElement("span");g.className="swipe-tag l";g.textContent=NAMES[ORDER[i+1]]+" →";el.append(g)}
+      if(i>0){const g=document.createElement("span");g.className="swipe-tag r";g.textContent="← "+NAMES[ORDER[i-1]];el.append(g)}
+      el.setAttribute("aria-label",t.text+"（"+NAMES[s]+"）");
+      list.append(el);
+    }
+  }
+}
+
+/* ---------- gestures ---------- */
+let g=null;
+function onDown(e){
+  const el=e.target.closest&&e.target.closest(".note"); if(!el||e.button>0||g) return;
+  const list=el.parentElement;
+  g={el,id:el.dataset.id,x:e.clientX,y:e.clientY,mode:"pending",list,scroll:list.scrollTop,pid:e.pointerId};
+  if(el.setPointerCapture&&e.isPointer) try{el.setPointerCapture(e.pointerId)}catch(x){}
+  g.timer=setTimeout(()=>{ if(g&&g.mode==="pending") startDrag(); },380);
+}
+function onMove(e){
+  if(!g||e.pointerId!==g.pid) return;
+  const dx=e.clientX-g.x, dy=e.clientY-g.y;
+  if(g.mode==="pending"){
+    if(Math.abs(dx)>12 && Math.abs(dx)>Math.abs(dy)*1.3){g.mode="swipe";clearTimeout(g.timer);g.el.classList.add("swiping")}
+    else if(Math.abs(dy)>10){g.mode="scroll";clearTimeout(g.timer)}
+  }
+  if(g.mode==="swipe"){
+    const t=tasks.get(g.id); const i=ORDER.indexOf(t&&t.status);
+    let d=dx; if(i===2&&d>0) d=d/4; if(i===0&&d<0) d=d/4;
+    g.dx=d; g.el.style.transform=`translateX(${d}px) rotate(${d/25}deg)`;
+    const tl=g.el.querySelector(".swipe-tag.l"), tr=g.el.querySelector(".swipe-tag.r");
+    if(tl) tl.style.opacity = d>40?1:0; if(tr) tr.style.opacity = d<-40?1:0;
+  } else if(g.mode==="scroll"){
+    if(g.list.scrollHeight>g.list.clientHeight) g.list.scrollTop=g.scroll-dy; else {window.scrollBy(0,-(e.clientY-(g.ly||g.y)));} g.ly=e.clientY;
+  } else if(g.mode==="drag"){ dragMove(e.clientX,e.clientY); }
+}
+function endGesture(e,cancel){
+  if(!g||e.pointerId!==g.pid) return;
+  clearTimeout(g.timer);
+  const {el,id,mode}=g; const t=tasks.get(id);
+  if(mode==="pending" && !cancel){ g=null; if(t) openSheet(t); return; }
+  if(mode==="swipe" && t){
+    const i=ORDER.indexOf(t.status), d=g.dx||0;
+    if(d>90 && i<2){ el.classList.remove("swiping"); el.classList.add("fly-r"); setTimeout(()=>move(t,ORDER[i+1]),170); }
+    else if(d<-90 && i>0){ el.classList.remove("swiping"); el.classList.add("fly-l"); setTimeout(()=>move(t,ORDER[i-1]),170); }
+    else { el.classList.remove("swiping"); el.style.transform=""; el.querySelectorAll(".swipe-tag").forEach(s=>s.style.opacity=0); }
+  }
+  if(mode==="drag") endDrag(cancel);
+  g=null;
+}
+if(window.PointerEvent){
+  const wrap=f=>e=>{e.isPointer=true;f(e)};
+  document.addEventListener("pointerdown",wrap(onDown));
+  document.addEventListener("pointermove",wrap(onMove));
+  document.addEventListener("pointerup",e=>endGesture(e,false));
+  document.addEventListener("pointercancel",e=>endGesture(e,true));
+} else {
+  /* older iPads (iOS 12 and earlier): touch events */
+  const fake=(e,t)=>({clientX:t.clientX,clientY:t.clientY,pointerId:t.identifier,target:e.target,button:0});
+  document.addEventListener("touchstart",e=>{const t=e.changedTouches[0]; if(e.target.closest&&e.target.closest(".note")){e.preventDefault(); onDown(fake(e,t));}},{passive:false});
+  document.addEventListener("touchmove",e=>{ if(!g) return; e.preventDefault(); for(const t of Array.from(e.changedTouches)) onMove(fake(e,t)); },{passive:false});
+  document.addEventListener("touchend",e=>{ for(const t of Array.from(e.changedTouches)) endGesture(fake(e,t),false); });
+  document.addEventListener("touchcancel",e=>{ for(const t of Array.from(e.changedTouches)) endGesture(fake(e,t),true); });
+}
+document.addEventListener("keydown", e=>{
+  const el=e.target.closest&&e.target.closest(".note"); if(!el) return; const t=tasks.get(el.dataset.id); if(!t) return;
+  const i=ORDER.indexOf(t.status);
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();openSheet(t)}
+  if(e.key==="ArrowRight"&&i<2) move(t,ORDER[i+1]);
+  if(e.key==="ArrowLeft"&&i>0) move(t,ORDER[i-1]);
+});
+
+let ph=null, ghost=null, ghostOff=null, overList=null;
+function startDrag(){
+  g.mode="drag"; dragging=true;
+  try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+  const r=g.el.getBoundingClientRect();
+  ghostOff={x:g.x-r.left,y:g.y-r.top};
+  ghost=g.el.cloneNode(true); ghost.classList.add("ghost");
+  Object.assign(ghost.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",margin:0});
+  document.body.append(ghost);
+  ph=document.createElement("div"); ph.className="placeholder"; ph.style.height=r.height+"px";
+  /* keep the touched note in the document (hidden) so touchmove/touchend keep bubbling on older iPads */
+  g.el.parentElement.insertBefore(ph,g.el); g.el.hidden=true; document.body.append(g.el); overList=ph.parentElement;
+}
+function dragMove(x,y){
+  ghost.style.left=(x-ghostOff.x)+"px"; ghost.style.top=(y-ghostOff.y)+"px";
+  const under=document.elementFromPoint(x,y); const col=under&&under.closest&&under.closest(".col");
+  document.querySelectorAll(".col").forEach(c=>c.classList.toggle("drop",c===col));
+  if(!col) return;
+  const list=col.querySelector(".list"); const em=list.querySelector(".empty"); if(em) em.remove();
+  const s=col.dataset.s;
+  if(s==="done"){ if(ph.parentElement!==list) list.prepend(ph); overList=list; return; }
+  const notes=[...list.querySelectorAll(".note")];
+  let before=null; for(const n of notes){const r=n.getBoundingClientRect(); if(y<r.top+r.height/2){before=n;break}}
+  if(before) list.insertBefore(ph,before); else list.append(ph);
+  overList=list;
+  const lr=list.getBoundingClientRect();
+  if(y<lr.top+40) list.scrollTop-=12; else if(y>lr.bottom-40) list.scrollTop+=12;
+}
+function endDrag(cancel){
+  document.querySelectorAll(".col").forEach(c=>c.classList.remove("drop"));
+  const t=tasks.get(g.id); if(ghost) ghost.remove(); ghost=null;
+  if(g.el.parentElement===document.body) g.el.remove();
+  dragging=false;
+  if(!cancel && t && ph&&ph.parentElement){
+    const s=ph.closest(".col").dataset.s;
+    const prevEl=ph.previousElementSibling&&ph.previousElementSibling.closest(".note"), nextEl=ph.nextElementSibling&&ph.nextElementSibling.closest(".note");
+    const pv=prevEl&&tasks.get(prevEl.dataset.id), nx=nextEl&&tasks.get(nextEl.dataset.id);
+    let order;
+    if(s!=="done"){
+      if(pv&&nx) order=(pv.order+nx.order)/2; else if(pv) order=pv.order+1; else if(nx) order=nx.order-1; else order=0;
+    }
+    ph=null;
+    if(s===t.status && s!=="done" && order!==undefined){ store.put({...t,order,updatedAt:Date.now()}); }
+    else if(s!==t.status) move(t,s,order);
+    else render();
+  } else { ph=null; render(); }
+  pendingRender=false;
+}
+
+/* ---------- sheet (add / edit) ---------- */
+let editing=null, color="yellow", saved=false, delArmed=false;
+COLORS.forEach(c=>{const b=document.createElement("button");b.className="sw";b.style.setProperty("--c",`var(--n-${c})`);b.dataset.c=c;b.setAttribute("aria-label",c);
+  b.onclick=()=>setColor(c); $("swatches").append(b)});
+function setColor(c){color=c;$("paper").style.setProperty("--c",`var(--n-${c})`);document.querySelectorAll(".sw").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===c))}
+function setSaved(v){saved=v;$("saveBtn").classList.toggle("on",v);$("saveLabel").textContent=v?"ピンで残す（ON）":"ピンで残す"}
+function openSheet(t){
+  editing=t||null; delArmed=false;
+  $("sheetTitle").textContent = t ? NAMES[t.status]+"の付箋" : "新しい付箋";
+  $("text").value = t ? t.text : ""; $("partial").textContent="";
+  setColor(t ? (t.color||"yellow") : COLORS[(tasks.size)%COLORS.length]);
+  setSaved(!!(t&&t.saved));
+  $("saveBtn").hidden=!t; $("delBtn").hidden=!t; $("delBtn").textContent="はがす";
+  $("okBtn").textContent = t ? "なおす" : "貼る"; $("sheetMsg").textContent="";
+  $("scrim").hidden=false;
+  if(!(dictation&&dictation.active())) setTimeout(()=>$("text").focus(),50);
+}
+function closeSheet(){ if((dictation&&dictation.active())) dictation.stop().catch(()=>{}); $("scrim").hidden=true; editing=null; }
+$("addFab").onclick=()=>{wake();openSheet(null)};
+$("cancelBtn").onclick=closeSheet;
+$("scrim").addEventListener("click",e=>{if(e.target===$("scrim"))closeSheet()});
+$("saveBtn").onclick=()=>setSaved(!saved);
+$("delBtn").onclick=()=>{
+  if(!delArmed){delArmed=true;$("delBtn").textContent="本当にはがす";return}
+  const t=editing; closeSheet(); store.del(t.id); undoable(`「${short(t.text)}」をはがしました`,()=>store.put(t));
+};
+$("okBtn").onclick=async()=>{
+  if((dictation&&dictation.active())){ try{await dictation.stop()}catch(e){} }
+  const text=$("text").value.trim();
+  if(!text){$("sheetMsg").textContent="何か書くか、マイクで話してください";return}
+  if(editing){ store.put({...editing,text,color,saved,updatedAt:Date.now()}); }
+  else { const now=Date.now(); store.put({id:uid(),text,color,saved:false,status:"todo",order:topOrder("todo"),createdAt:now,updatedAt:now}); }
+  closeSheet(); prune();
+};
+$("text").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))$("okBtn").click()});
+
+/* ---------- dictation ---------- */
+function startMic(){
+  if(!dictation) return;
+  const p=dictation.start({language:"ja"});
+  p.catch(err=>{
+    const c=err&&err.code;
+    if(c==="not_granted"){ $("sheetMsg").textContent="マイクが許可されていません。キーボードで書いてください"; hideMic(); }
+    else if(c==="unavailable"){ hideMic(); }
+    else if(c!=="stopped"){ $("sheetMsg").textContent="音声入力を始められませんでした。もう一度押してください"; }
+  });
+}
+function hideMic(){$("micBtn").hidden=true;$("micFab").hidden=true}
+$("micBtn").onclick=()=>{ if((dictation&&dictation.active())) dictation.stop().catch(()=>{}); else startMic(); };
+$("micFab").onclick=()=>{ wake(); startMic(); openSheet(null); };
+/* Browser speech recognition, for when the page runs on its own (home-screen copy on the tablet) */
+function webSpeech(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR) return null;
+  let rec=null, st="idle", hs={p:[],f:[],s:[]}, stopRes=null;
+  const emit=(k,v)=>hs[k].forEach(h=>h(v));
+  const set=(s,reason)=>{st=s;emit("s",reason?{state:s,reason}:{state:s})};
+  return {
+    active:()=>st!=="idle",
+    start(){ return new Promise((res,rej)=>{
+      try{ rec=new SR(); }catch(e){ rej({code:"unavailable"}); return; }
+      rec.lang="ja-JP"; rec.interimResults=true; rec.continuous=true;
+      rec.onstart=()=>{set("listening");res()};
+      rec.onresult=ev=>{let p="";for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)emit("f",{text:r[0].transcript});else p+=r[0].transcript}emit("p",{text:p})};
+      rec.onerror=ev=>{const c=ev.error==="not-allowed"||ev.error==="service-not-allowed"?"not_granted":"upstream_error"; if(st==="starting")rej({code:c}); rec._reason=c};
+      rec.onend=()=>{emit("p",{text:""});set("idle",rec._reason||"stopped");stopRes&&stopRes();stopRes=null};
+      set("starting"); try{rec.start()}catch(e){set("idle","upstream_error");rej({code:"upstream_error"})}
+    })},
+    stop(){ return new Promise(r=>{ if(st==="idle"||!rec) return r(); stopRes=r; rec.stop(); }) },
+    onPartial:h=>hs.p.push(h), onFinal:h=>hs.f.push(h), onState:h=>hs.s.push(h)
+  };
+}
+async function initDictation(){
+  try{ dictation = (window.claude&&window.claude.use) ? await claude.use("dictation") : null }catch(e){ dictation=null }
+  if(!dictation && window.top===window.self) dictation = webSpeech();
+  if(!dictation) return;
+  $("micBtn").hidden=false; $("micFab").hidden=false;
+  dictation.onPartial(({text})=>{$("partial").textContent=text});
+  dictation.onFinal(({text})=>{const ta=$("text"); ta.value = ta.value ? ta.value+text : text.replace(/^\s+/,""); $("partial").textContent=""});
+  dictation.onState(({state,reason})=>{
+    const on = state!=="idle";
+    $("micBtn").classList.toggle("listening",on);
+    $("micLabel").textContent = on ? "聞いています…（止める）" : "話して書く";
+    if(!on && reason==="unavailable") hideMic();
+    if(!on && reason==="rate_limited") $("sheetMsg").textContent="少し待ってからもう一度どうぞ";
+  });
+}
+
+/* ---------- toast / undo ---------- */
+let toastTimer=null, undoFn=null;
+function undoable(msg,fn){undoFn=fn;$("toastText").textContent=msg;$("undoBtn").hidden=false;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$("toast").hidden=true;undoFn=null},4500)}
+function flash(msg){undoFn=null;$("toastText").textContent=msg;$("undoBtn").hidden=true;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,3500)}
+$("undoBtn").onclick=()=>{const f=undoFn;undoFn=null;$("toast").hidden=true;f&&f()};
+
+/* ---------- tablet niceties ---------- */
+let lock=null;
+async function wake(){ try{ if(!lock && navigator.wakeLock){ lock=await navigator.wakeLock.request("screen"); lock.addEventListener("release",()=>lock=null);} }catch(e){} }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") wake(); });
+document.addEventListener("touchstart",wake,{once:true});document.addEventListener("mousedown",wake,{once:true});
+$("fsBtn").onclick=async()=>{ try{ if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }catch(e){ flash("この画面では全画面にできません"); } };
+document.addEventListener("contextmenu",e=>{ if(e.target.closest(".note")) e.preventDefault(); });
+
+render();
+initStore();
+initDictation();
+})();
+</script>
+
+</body>
+</html>
